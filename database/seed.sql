@@ -4,8 +4,7 @@ OVERRIDING SYSTEM VALUE
 VALUES
 (1, 'Tinashe', 'Moyo', 'tinashe@example.com'),
 (2, 'Rudo', 'Ncube', 'rudo@example.com'),
-(3, 'Brian', 'Dube', 'brian@example.com')
-(4, 'Michael', 'Chirwa', 'michael@example.com');
+(3, 'Brian', 'Dube', 'brian@example.com');
 
 INSERT INTO recipients
 (recipient_id, customer_id, first_name, last_name, phone_number)

@@ -206,4 +206,75 @@ def cancel_transfer(transfer_id: int):
             status_code=500,
             detail="An error occurred while cancelling the transfer"
         )
+        
+@app.get("/customers/{customer_id}/transfers")
+def get_customer_transfers(customer_id: int, status: str | None = None):
+    try:
+        # Validate the optional status filter
+        allowed_statuses = {"PENDING", "PAID", "FAILED", "CANCELLED"}
+        if status is not None:
+            status = status.upper()
+            if status not in allowed_statuses:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid status. Allowed values: PENDING, PAID, FAILED, CANCELLED"
+                )
+        with get_connection() as connection:
+            with connection.cursor() as cursor:
+                # Check whether the customer exists
+                cursor.execute(
+                    "SELECT 1 FROM customers WHERE customer_id = %s",
+                    (customer_id,)
+                )
+                if cursor.fetchone() is None:
+                    raise HTTPException(
+                        status_code=404,
+                        detail="Customer not found"
+                    )
+                # Retrieve transfers, optionally filtering by status
+                if status is not None:
+                    cursor.execute(
+                        """
+                        SELECT transfer_id, customer_id, recipient_id,
+                               amount, fee, total, status, created_at
+                        FROM transfers
+                        WHERE customer_id = %s AND status = %s
+                        ORDER BY created_at DESC
+                        """,
+                        (customer_id, status)
+                    )
+                else:
+                    cursor.execute(
+                        """
+                        SELECT transfer_id, customer_id, recipient_id,
+                               amount, fee, total, status, created_at
+                        FROM transfers
+                        WHERE customer_id = %s
+                        ORDER BY created_at DESC
+                        """,
+                        (customer_id,)
+                    )
+                transfers = cursor.fetchall()
+        # Return all matching transfers
+        return [
+            {
+                "transferId": transfer[0],
+                "customerId": transfer[1],
+                "recipientId": transfer[2],
+                "amount": transfer[3],
+                "fee": transfer[4],
+                "total": transfer[5],
+                "status": transfer[6],
+                "createdAt": transfer[7]
+            }
+            for transfer in transfers
+        ]
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="An error occurred while retrieving customer transfers"
+        )
+
 
