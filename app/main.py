@@ -147,3 +147,63 @@ def get_transfer(transfer_id: int):
             status_code=500,
             detail="An error occurred while retrieving the transfer"
         )
+
+@app.patch("/transfers/{transfer_id}/cancel")
+def cancel_transfer(transfer_id: int):
+    try:
+        with get_connection() as connection:
+            with connection.cursor() as cursor:
+                # Find and lock the transfer
+                cursor.execute(
+                    """
+                    SELECT transfer_id, customer_id, recipient_id,
+                           amount, fee, total, status, created_at
+                    FROM transfers
+                    WHERE transfer_id = %s
+                    FOR UPDATE
+                    """,
+                    (transfer_id,)
+                )
+                transfer = cursor.fetchone()
+                # Check whether the transfer exists
+                if transfer is None:
+                    raise HTTPException(
+                        status_code=404,
+                        detail="Transfer not found"
+                    )
+                # Only PENDING transfers can be cancelled
+                if transfer[6] != "PENDING":
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Only PENDING transfers can be cancelled"
+                    )
+                # Update the transfer status
+                cursor.execute(
+                    """
+                    UPDATE transfers
+                    SET status = 'CANCELLED'
+                    WHERE transfer_id = %s
+                    RETURNING transfer_id, customer_id, recipient_id,
+                              amount, fee, total, status, created_at
+                    """,
+                    (transfer_id,)
+                )
+                cancelled_transfer = cursor.fetchone()
+        return {
+            "transferId": cancelled_transfer[0],
+            "customerId": cancelled_transfer[1],
+            "recipientId": cancelled_transfer[2],
+            "amount": cancelled_transfer[3],
+            "fee": cancelled_transfer[4],
+            "total": cancelled_transfer[5],
+            "status": cancelled_transfer[6],
+            "createdAt": cancelled_transfer[7]
+        }
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="An error occurred while cancelling the transfer"
+        )
+
